@@ -30,7 +30,7 @@ struct WindowScene<Plant: View>: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             KeyframeAnimator(initialValue: CGFloat(0), trigger: gustPlays) { billow in
-                WindowBackdrop(boardHeight: boardHeight, billow: billow)
+                WindowBackdrop(boardHeight: boardHeight, billow: billow, now: now)
             } keyframes: { _ in
                 // Out with the gust, held, then falling back with a little sway.
                 LinearKeyframe(1, duration: 0.45 / gustSpeed, timingCurve: Gust.leanCurve)
@@ -118,19 +118,54 @@ private struct FallenPetal: View {
     }
 }
 
+/// A small window on its own, with no plants: the room, view and covering pickers in settings.
+struct WindowThumbnail: View {
+    let style: WindowStyle
+
+    var body: some View {
+        WindowBackdrop(boardHeight: 8, style: style)
+    }
+}
+
 /// Everything in the window except the plants, drawn as layered paper pieces.
 private struct WindowBackdrop: View {
     let boardHeight: CGFloat
     /// 0 = curtains hanging still, 1 = blown in by a gust.
     var billow: CGFloat = 0
-    // Your window's colours, from settings.
-    @AppStorage(WindowLook.frameKey, store: WindowLook.store) private var frame: FrameColour = .natural
-    @AppStorage(WindowLook.wallKey, store: WindowLook.store) private var wall: WallColour = .cream
-    @AppStorage(WindowLook.fabricKey, store: WindowLook.store) private var fabric: FabricColour = .cream
+    /// Decides the light outside, when it follows the clock.
+    var now = Date.now
+    /// Draw this instead of the saved choices (settings thumbnails).
+    var style: WindowStyle?
+    // Your window, from settings.
+    @AppStorage(WindowLook.frameKey, store: WindowLook.store) private var savedFrame: FrameColour = .natural
+    @AppStorage(WindowLook.wallKey, store: WindowLook.store) private var savedWall: WallColour = .cream
+    @AppStorage(WindowLook.fabricKey, store: WindowLook.store) private var savedFabric: FabricColour = .cream
+    @AppStorage(WindowLook.coveringKey, store: WindowLook.store) private var savedCovering: Covering = .curtains
+    @AppStorage(WindowLook.viewKey, store: WindowLook.store) private var savedView: OutsideView = .sky
+    @AppStorage(WindowLook.followsClockKey, store: WindowLook.store) private var followsClock = true
 
     var body: some View {
+        let frame = style?.frame ?? savedFrame, wall = style?.wall ?? savedWall, fabric = style?.fabric ?? savedFabric
+        let covering = style?.covering ?? savedCovering, view = style?.view ?? savedView
+        let light = style?.fixedLight ?? (style == nil && followsClock ? Light.at(now) : .day)
         let frameColour = frame.colour, wallColour = wall.colour, fabricColour = fabric.colour
-        return Canvas { context, size in
+        return GeometryReader { geometry in
+        Canvas { context, size in
+            let fabricPrint = context.resolveSymbol(id: 0)
+            let canvasRect = CGRect(origin: .zero, size: size)
+            /// Fabric on a shape: plain colour, or the printed paper clipped to it.
+            func fabricPiece(_ context: inout GraphicsContext, _ path: Path, _ lift: CGFloat) {
+                let shadow = PaperShadow.offset(lift: lift, unit: 2.5)
+                context.fill(path.offsetBy(dx: shadow.width, dy: shadow.height), with: .color(PaperShadow.colour(lift: lift)))
+                if let fabricPrint {
+                    context.drawLayer { layer in
+                        layer.clip(to: path)
+                        layer.draw(fabricPrint, in: canvasRect)
+                    }
+                } else {
+                    context.fill(path, with: .color(fabricColour))
+                }
+            }
             // A fixed seed: the same small misalignments on every render and device.
             var random = SeededRandom(seed: 21)
             // Edge wobble gets its own numbers, so it never moves the pieces themselves.
@@ -161,9 +196,15 @@ private struct WindowBackdrop: View {
 
             context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(wallColour))
 
-            // Sky, then the frame on top of it. The strips are cut separately and
-            // laid down slightly off, the way real paper strips would be.
-            piece(cut(window), .sky, lift: 0.4)
+            // The view outside, then the frame on top of it. The strips are cut separately
+            // and laid down slightly off, the way real paper strips would be.
+            let glass = cut(window)
+            piece(glass, .sky, lift: 0.4)
+            let space = DesignSpace(window: window)
+            context.drawLayer { layer in
+                layer.clip(to: glass)
+                WindowDecor.drawOutside(&layer, view: view, light: light, in: space)
+            }
             piece(cut(CGRect(x: window.midX - strip * 0.4 + jitter(2), y: window.minY,
                              width: strip * 0.8, height: window.height)), frameColour, lift: 0.6)
             piece(cut(CGRect(x: window.minX, y: window.minY + window.height * 0.42 + jitter(2),
@@ -175,6 +216,9 @@ private struct WindowBackdrop: View {
             piece(cut(CGRect(x: window.minX - strip, y: window.minY - strip * 0.7,
                              width: window.width + strip * 2, height: strip)), frameColour)
 
+            // Blinds, shutters or a café curtain; curtains are drawn below so they can billow.
+            WindowDecor.drawCovering(&context, covering, fabric: fabricColour, in: space, fill: fabricPiece)
+
             // Curtains: the left one hangs longer than the right.
             // In a small window (the small widget) they're tied back narrower and shorter,
             // so they frame the flowers instead of covering them.
@@ -183,18 +227,21 @@ private struct WindowBackdrop: View {
             let leftLength = window.height * 0.74 * (tieBack < 1 ? 0.8 : 1)
             let rightLength = window.height * 0.56 * (tieBack < 1 ? 0.8 : 1)
             let top = window.minY - strip * 0.2
-            piece(RoughEdge.path(through: curtain(x: window.minX - strip * 0.8, top: top, width: leftWidth,
-                                                  length: leftLength, flaresLeft: true, billow: billow),
-                                 random: &edges),
-                  fabricColour, lift: 1.4)
-            piece(RoughEdge.path(through: curtain(x: window.maxX + strip * 0.8 - rightWidth, top: top,
-                                                  width: rightWidth, length: rightLength,
-                                                  flaresLeft: false, billow: billow), random: &edges),
-                  fabricColour, lift: 1.4)
-            for line in curtainFolds(x: window.minX - strip * 0.8, top: top, width: leftWidth, length: leftLength) +
-                        curtainFolds(x: window.maxX + strip * 0.8 - rightWidth, top: top,
-                                     width: rightWidth, length: rightLength) {
-                context.stroke(line, with: .color(.ink.opacity(0.08)), lineWidth: 1)
+            // Both curtain shapes are always cut, so the seeded edges stay the same whatever hangs here.
+            let leftCurtain = RoughEdge.path(through: curtain(x: window.minX - strip * 0.8, top: top, width: leftWidth,
+                                                              length: leftLength, flaresLeft: true, billow: billow),
+                                             random: &edges)
+            let rightCurtain = RoughEdge.path(through: curtain(x: window.maxX + strip * 0.8 - rightWidth, top: top,
+                                                               width: rightWidth, length: rightLength,
+                                                               flaresLeft: false, billow: billow), random: &edges)
+            if covering == .curtains {
+                fabricPiece(&context, leftCurtain, 1.4)
+                fabricPiece(&context, rightCurtain, 1.4)
+                for line in curtainFolds(x: window.minX - strip * 0.8, top: top, width: leftWidth, length: leftLength) +
+                            curtainFolds(x: window.maxX + strip * 0.8 - rightWidth, top: top,
+                                         width: rightWidth, length: rightLength) {
+                    context.stroke(line, with: .color(.ink.opacity(0.08)), lineWidth: 1)
+                }
             }
             piece(cut(CGRect(x: window.minX - strip * 1.6, y: top - strip * 0.35,
                              width: window.width + strip * 3.2, height: strip * 0.55)), .sill, lift: 1.4)
@@ -204,6 +251,14 @@ private struct WindowBackdrop: View {
                              width: window.width + strip * 3.6, height: boardHeight - strip * 0.25)), .sill, lift: 1.2)
             piece(cut(CGRect(x: window.minX - strip * 2, y: boardTop - strip * 0.35,
                              width: window.width + strip * 4, height: strip * 0.75)), .wood, lift: 1.2)
+        } symbols: {
+            // The printed curtain paper, the size of the whole canvas; shapes clip it.
+            if let print = fabric.pattern {
+                PaperFill(paper: print, scale: 7)
+                    .frame(width: geometry.size.width, height: geometry.size.height)
+                    .tag(0)
+            }
+        }
         }
         .accessibilityHidden(true)
     }
@@ -256,3 +311,25 @@ private struct WindowBackdrop: View {
 
 
 
+
+#Preview("Rooms, coverings, views and light") {
+    let columns = [GridItem(.adaptive(minimum: 110), spacing: 10)]
+    ScrollView {
+        LazyVGrid(columns: columns, spacing: 10) {
+            ForEach(Room.all) { room in
+                WindowThumbnail(style: room.style).frame(height: 90)
+            }
+            ForEach(Covering.allCases, id: \.self) { covering in
+                WindowThumbnail(style: WindowStyle(fabric: .gingham, covering: covering)).frame(height: 90)
+            }
+            ForEach(OutsideView.allCases, id: \.self) { view in
+                WindowThumbnail(style: WindowStyle(fabric: .stripe, view: view, fixedLight: .sunset)).frame(height: 90)
+            }
+            ForEach(OutsideView.allCases, id: \.self) { view in
+                WindowThumbnail(style: WindowStyle(view: view, fixedLight: .night)).frame(height: 90)
+            }
+        }
+        .padding()
+    }
+    .background(Color.kraft)
+}

@@ -93,6 +93,29 @@ struct WindowsillTests {
         #expect(petal.pattern == .stripe && petal.nPetals == 7 && petal.centre == nil)
     }
 
+    @Test func lightFollowsTheClock() throws {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "UTC"))
+        func at(_ hour: Int, _ minute: Int = 0) throws -> Date {
+            try #require(calendar.date(from: DateComponents(year: 2026, month: 11, day: 27, hour: hour, minute: minute)))
+        }
+        #expect(Light.at(try at(5, 59), calendar: calendar) == .night)
+        #expect(Light.at(try at(6), calendar: calendar) == .day)
+        #expect(Light.at(try at(16, 59), calendar: calendar) == .day)
+        #expect(Light.at(try at(17), calendar: calendar) == .sunset)
+        #expect(Light.at(try at(19), calendar: calendar) == .night)
+        // From 4 pm: sunset at 5, night at 7, day at 6 tomorrow, all within a day.
+        let changes = Light.changes(after: try at(16), calendar: calendar)
+        #expect(changes.map { calendar.component(.hour, from: $0) } == [17, 19, 6])
+    }
+
+    @Test func roomsSetEveryPartOfTheWindow() {
+        #expect(Room.all.count == 6)
+        let cityFlat = Room.all[0].style
+        #expect(cityFlat.covering == .blinds && cityFlat.view == .rooftops && cityFlat.wall == .blush)
+        #expect(FabricColour.gingham.pattern == .gingham && FabricColour.cream.pattern == nil)
+    }
+
     @Test func centresKeepTheirOrderSoEveryonesUsualCentreStays() {
         #expect(FlowerCentre.allCases == [.button, .seeds, .crossStitch, .star, .kraft])
         #expect(Set(FlowerCentre.pickerOrder) == Set(FlowerCentre.allCases))

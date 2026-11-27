@@ -34,8 +34,11 @@ struct Provider: TimelineProvider {
             // One entry now, plus one for each moment a flower is due to wilt, so the
             // widget droops on time even without a reload or a network connection.
             let now = Date.now
-            let wiltDates = shown.petals.compactMap(\.wiltDate).filter { $0 > now }.sorted()
-            let entries = ([now] + wiltDates).map { SillEntry(date: $0, sill: shown) }
+            let wiltDates = shown.petals.compactMap(\.wiltDate).filter { $0 > now }
+            // And one for each change of light outside (day, sunset, night), when it follows the clock.
+            let followsClock = WindowLook.store?.object(forKey: WindowLook.followsClockKey) as? Bool ?? true
+            let lightChanges = followsClock ? Light.changes(after: now) : []
+            let entries = ([now] + (wiltDates + lightChanges).sorted()).map { SillEntry(date: $0, sill: shown) }
             // Ask WidgetKit to come back in 15 minutes; pushes can wake it sooner.
             completion(Timeline(entries: entries, policy: .after(now.addingTimeInterval(15 * 60))))
         }

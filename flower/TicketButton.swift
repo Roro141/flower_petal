@@ -83,9 +83,11 @@ struct TicketButton: View {
     private func press() {
         if reduceMotion {
             isDimmed = true
+            Feedback.tick()
         } else if !Self.hasTorn {
             Self.hasTorn = true
             isTorn = true
+            Feedback.tear()
             // If this button stays on screen, a fresh stub is back in place after the fall.
             Task {
                 try? await Task.sleep(for: .milliseconds(600))
@@ -95,6 +97,7 @@ struct TicketButton: View {
             }
         } else {
             ticks += 1
+            Feedback.tick()
         }
         action()
     }

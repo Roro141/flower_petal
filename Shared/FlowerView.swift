@@ -452,13 +452,16 @@ struct SillView: View {
     /// False from the start of a gust until its petals land.
     @State private var isSettled = true
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// Settings → motion & sound → wind. Off, or with Reduce Motion, nothing leans.
+    @AppStorage(MotionSettings.windKey, store: MotionSettings.store) private var wind = true
+    private var isCalm: Bool { reduceMotion || !wind }
 
     var body: some View {
-        // With motion, the newest petals fly in during the gust; with Reduce Motion they fade in after it.
-        WindowScene(sill: sill, now: now, showFallen: reduceMotion ? isSettled : true,
-                    gustPlays: reduceMotion ? 0 : gustPlays, gustSpeed: gustSpeed,
+        // With motion, the newest petals fly in during the gust; calm, they fade in after it.
+        WindowScene(sill: sill, now: now, showFallen: isCalm ? isSettled : true,
+                    gustPlays: isCalm ? 0 : gustPlays, gustSpeed: gustSpeed,
                     flowerHeadHeight: plantSize * 1.26) { index, petal in
-            KeyframeAnimator(initialValue: 0.0, trigger: reduceMotion ? 0 : gustPlays) { lean in
+            KeyframeAnimator(initialValue: 0.0, trigger: isCalm ? 0 : gustPlays) { lean in
                 PlantView(petal: petal, pot: .forSill(sill.joinRank(of: petal.owner)), size: plantSize,
                           isWilted: petal.isWilted(at: now),
                           // The newest gust's petals stay on until it's blown.
@@ -477,9 +480,10 @@ struct SillView: View {
         .frame(height: plantSize * 2.6 + 26)
         .onChange(of: gustPlays) {
             isSettled = false
+            Feedback.gust()
             Task {
                 // The petals let go at the height of the lean and land on the sill.
-                if reduceMotion {
+                if isCalm {
                     withAnimation(.easeIn(duration: 0.2)) { isSettled = true }
                 } else {
                     try? await Task.sleep(for: .seconds(Gust.releaseDelay(flowers: sill.petals.count, speed: gustSpeed)))
