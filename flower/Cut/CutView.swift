@@ -115,7 +115,7 @@ struct CutView: View {
         self.onPlant = onPlant
     }
 
-    private static let sheetSize = CGSize(width: 260, height: 360)
+    private static let sheetSize = CGSize(width: 250, height: 320)
     /// The knife cuts this far above the finger, so the finger never hides the line.
     private static let knifeReach: CGFloat = 44
     /// Cut ⇄ unfold cross-fade; as long as the ticket stub's fall, so it's seen falling.
@@ -188,13 +188,10 @@ struct CutView: View {
                 BackArrow(action: onBack)
                     .frame(width: 56, alignment: .leading)
                 Spacer()
-                PaperFan(selection: $paper)
-                Spacer()
                 // The flower the cut so far makes (while the animation plays, the one its
-                // cut makes, circled). Same width as the back arrow's slot, so the fan
-                // stays in the middle.
+                // cut makes, circled).
                 ZStack {
-                    // Holds the slot open when it's empty, so the fan never shifts.
+                    // Holds the slot open when it's empty, so nothing shifts.
                     Color.clear
                     if let preview {
                         FlowerView(petal: preview, size: 56)
@@ -217,17 +214,21 @@ struct CutView: View {
                 }
             }
             .padding(.horizontal)
-            .padding(.top, 8)
-            Spacer()
+            .padding(.top, 4)
+            Spacer(minLength: 4)
             sheet
+            // Right under the sheet, so the sheet and the flower above change as you pick.
+            PaperPicker(selection: $paper)
+                .padding(.horizontal, 20)
+                .padding(.top, 18)
             HStack(spacing: 24) {
                 UndoTab(isEnabled: !cut.strokes.isEmpty, onUndo: { cut.undo() }, onClear: { cut.clear() })
                 if let points = cut.petalPoints {
                     TicketButton("cut") { unfold(points) }
                 }
             }
-            .padding(.top, 28)
-            Spacer()
+            .padding(.top, 8)
+            Spacer(minLength: 4)
         }
         .background {
             CuttingMat().ignoresSafeArea()
@@ -302,7 +303,7 @@ struct CutView: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("folded \(paper.rawValue) paper")
+        .accessibilityLabel("folded \(paper.name) paper")
         .accessibilityHint(CutGuide.spokenHint)
         // Cutting needs a finger on the screen; with VoiceOver, a ready-made petal
         // gets you to the same flower without drawing.
@@ -406,31 +407,50 @@ struct PaperFan: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: -4) {
-            ForEach(Array(Paper.allCases.enumerated()), id: \.element) { index, paper in
-                let isSelected = paper == selection
-                let spread = Double(index - Paper.allCases.count / 2)
-                Button { selection = paper } label: {
-                    PaperFill(paper: paper, scale: 6)
-                        .frame(width: 40, height: 52)
-                        // The chosen sheet gets a cream border, like a photo corner.
-                        .overlay { Rectangle().strokeBorder(Color.cream, lineWidth: isSelected ? 2.5 : 0) }
-                        .scaleEffect(isSelected ? 1.08 : 1, anchor: .bottom)
-                        .background {
-                            Rectangle().fill(Color.ink.opacity(0.35)).offset(x: 2, y: 3)
-                        }
-                        .frame(width: 48, height: 60)
-                        .contentShape(Rectangle())
+        // A row of sheets you can slide along; each one sits a little crooked, the
+        // chosen one raised. It scrolls to the chosen sheet when it first appears.
+        ScrollViewReader { reader in
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: -4) {
+                    ForEach(Array(Paper.allCases.enumerated()), id: \.element) { index, paper in
+                        sheet(paper, tilt: Self.tilts[index % Self.tilts.count])
+                            .id(paper)
+                    }
                 }
-                .buttonStyle(.plain)
-                .rotationEffect(.degrees(spread * 9), anchor: .bottom)
-                .offset(y: isSelected ? -10 : abs(spread) * 3)
-                .zIndex(isSelected ? 1 : 0)
-                .accessibilityLabel("\(paper.rawValue) paper")
-                .accessibilityAddTraits(isSelected ? .isSelected : [])
+                .padding(.horizontal, 8)
+                .padding(.top, 14)
+                .padding(.bottom, 6)
             }
+            .onAppear { reader.scrollTo(selection, anchor: .center) }
         }
+        .frame(height: 80)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: selection)
+    }
+
+    /// Small, uneven turns, so no two neighbours lie the same way.
+    private static let tilts: [Double] = [-7, 4, -2, 6, -5, 2, -4, 7, -1, 5]
+
+    private func sheet(_ paper: Paper, tilt: Double) -> some View {
+        let isSelected = paper == selection
+        return Button { selection = paper } label: {
+            PaperFill(paper: paper, scale: 6)
+                .frame(width: 40, height: 52)
+                .clipShape(.rect)
+                // The chosen sheet gets a cream border, like a photo corner.
+                .overlay { Rectangle().strokeBorder(Color.cream, lineWidth: isSelected ? 2.5 : 0) }
+                .scaleEffect(isSelected ? 1.08 : 1, anchor: .bottom)
+                .background {
+                    Rectangle().fill(Color.ink.opacity(0.35)).offset(x: 2, y: 3)
+                }
+                .frame(width: 48, height: 60)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .rotationEffect(.degrees(tilt), anchor: .bottom)
+        .offset(y: isSelected ? -10 : 0)
+        .zIndex(isSelected ? 1 : 0)
+        .accessibilityLabel("\(paper.name) paper")
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 }
 

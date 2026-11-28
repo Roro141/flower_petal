@@ -67,20 +67,9 @@ struct MacCutView: View {
 
     private var cutting: some View {
         HStack(spacing: 28) {
-            // Paper choices.
-            VStack(spacing: 14) {
-                ForEach(Paper.allCases, id: \.self) { option in
-                    Button { paper = option } label: {
-                        PaperFill(paper: option, scale: 6)
-                            .frame(width: 48, height: 60)
-                            .overlay { Rectangle().stroke(Color.cream, lineWidth: option == paper ? 2 : 0) }
-                            .background { Rectangle().fill(Color.ink.opacity(0.35)).offset(x: 2, y: 3) }
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("\(option.rawValue) paper")
-                    .accessibilityAddTraits(option == paper ? .isSelected : [])
-                }
-            }
+            // Paper choices beside the sheet: section tabs, five to a row.
+            PaperPicker(selection: $paper)
+                .frame(width: 290)
             sheet
             VStack(spacing: 16) {
                 // The flower the cut so far makes; while the animation plays, the one
@@ -115,7 +104,7 @@ struct MacCutView: View {
             }
         }
         .padding(32)
-        .frame(minWidth: 680, minHeight: 500)
+        .frame(minWidth: 900, minHeight: 500)
         .background(Color.mat)
         // "?" in the bottom corner plays the how-to again.
         .overlay(alignment: .bottomTrailing) {
@@ -177,7 +166,7 @@ struct MacCutView: View {
                 }
         )
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("folded \(paper.rawValue) paper")
+        .accessibilityLabel("folded \(paper.name) paper")
         .accessibilityHint(CutGuide.spokenHint)
     }
 

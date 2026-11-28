@@ -168,8 +168,30 @@ struct ContentView: View {
 
     /// Works out where we are from the server: signed in? named? on a windowsill?
     /// Joins a pending invite on the way if there is one.
+    #if DEBUG
+    /// Launch options for testing with several friends on simulators:
+    /// `-testEmail <email> -testPassword <password>` signs in as a test account, and
+    /// `-joinCode <code>` then joins that windowsill, like opening an invite link.
+    private static var didSignInForTesting = false
+
+    private func signInForTestingIfAsked() async {
+        let defaults = UserDefaults.standard
+        guard !Self.didSignInForTesting, let email = defaults.string(forKey: "testEmail"),
+              let password = defaults.string(forKey: "testPassword") else { return }
+        Self.didSignInForTesting = true
+        Auth.signOut()
+        do {
+            _ = try await Auth.signInForTesting(email: email, password: password)
+        } catch {
+            PetalService.log.error("test sign-in failed: \(error.localizedDescription, privacy: .public)")
+        }
+        if let code = defaults.string(forKey: "joinCode") { pendingInvite = code }
+    }
+    #endif
+
     private func refresh(suggestedName: String = "") async {
         #if DEBUG
+        await signInForTestingIfAsked()
         // Launched with -walkthrough (simulator UI checks): a sample windowsill, no
         // sign-in and no network. With no session, planting does nothing.
         if CommandLine.arguments.contains("-walkthrough") {

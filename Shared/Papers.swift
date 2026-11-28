@@ -17,6 +17,7 @@ struct PaperFill: View {
             case .stripe: drawStripe(in: &context, rect: rect)
             case .ditsy: drawDitsy(in: &context, rect: rect)
             case .newsprint: drawNewsprint(in: &context, rect: rect)
+            default: _ = PaperArt.draw(paper, in: &context, size: size, scale: scale)
             }
         }
     }

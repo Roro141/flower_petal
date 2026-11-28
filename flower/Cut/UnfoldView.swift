@@ -49,7 +49,7 @@ struct UnfoldView: View {
                         .animation(reduceMotion ? nil : .easeOut(duration: 0.3), value: count)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel("your flower")
-                        .accessibilityValue("\(count) petals, \(paper.rawValue) paper, \(centre.name) centre")
+                        .accessibilityValue("\(count) petals, \(paper.name) paper, \(centre.name) centre")
                     tweaks
                         .opacity(showsTweaks ? 1 : 0)
                         .disabled(!showsTweaks)
@@ -91,7 +91,7 @@ struct UnfoldView: View {
             TweakRow("fullness") { FullnessSlider(value: $fullness, petal: petal.points) }
             TweakRow("centre") { CentreTiles(selection: $centre) }
             // The chosen paper sits raised 10 pt; room for it under the label.
-            TweakRow("paper") { PaperFan(selection: $paper).padding(.top, 10) }
+            TweakRow("paper") { PaperPicker(selection: $paper, onMat: false).frame(maxWidth: 320) }
         }
     }
 }

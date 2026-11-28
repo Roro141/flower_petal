@@ -27,7 +27,7 @@ struct HowToCut: View {
         let tap = isMac ? "Click" : "Tap"
         return [
             Card(title: "Pick your paper",
-                 lines: ["\(tap) a paper at the top.",
+                 lines: [isMac ? "Click a paper next to the sheet." : "Tap a paper under the sheet.",
                          "This is your paper, folded in half. The left edge is the fold."]),
             Card(title: "Start at the bottom",
                  lines: [isMac ? "Click on the dot at the bottom of the fold."

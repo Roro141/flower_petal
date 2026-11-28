@@ -1,8 +1,48 @@
 import SwiftUI
 
-/// The five papers a petal can be cut from.
+/// The papers a petal can be cut from: the five originals, then the ones picked in three
+/// tryouts (a first round, a fall, cosy and cute round, then one to fill each section).
+/// Keep the order: new papers go at the end, so older flowers and stand-ins don't change.
 enum Paper: String, Codable, CaseIterable, Sendable {
     case dots, gingham, stripe, ditsy, newsprint
+    // First tryout.
+    case biasPlaid = "bias-plaid", modWaves = "mod-waves", bubbleRings = "bubble-rings", windowpane, madras
+    case sunburst, wavyChecker = "wavy-checker", harlequin, basketWeave = "basket-weave", honeycomb, argyle
+    // Second tryout: fall, cosy, cute.
+    case pumpkinPlaid = "pumpkin-plaid", cozyFlannel = "cozy-flannel", ciderGingham = "cider-gingham"
+    case picnicCheck = "picnic-check", camelWindowpane = "camel-windowpane", pastelTartan = "pastel-tartan"
+    case tickingStripe = "ticking-stripe", herringbone, tweed, corduroy, cableKnit = "cable-knit"
+    case rattanCane = "rattan-cane", quilted
+    case harvestRings = "harvest-rings", autumnWaves = "autumn-waves", peachSunburst = "peach-sunburst"
+    case hexTiles = "hex-tiles", quatrefoil, autumnHarlequin = "autumn-harlequin", sweaterArgyle = "sweater-argyle"
+    // Third tryout: filling each section to full rows of five.
+    case navyPolka = "navy-polka", bretonStripe = "breton-stripe", redGingham = "red-gingham"
+    case mustardDots = "mustard-dots", seersucker
+    case geoTriangles = "geo-triangles", sunsetStripes = "sunset-stripes"
+    case boucle, linen
+
+    /// The five papers there were before the tryouts; stand-in flowers use these.
+    static let originals: [Paper] = [.dots, .gingham, .stripe, .ditsy, .newsprint]
+
+    /// The paper picker's sections, in order.
+    var group: PaperGroup {
+        switch self {
+        case .dots, .gingham, .stripe, .ditsy, .newsprint, .navyPolka, .bretonStripe, .redGingham, .mustardDots,
+             .seersucker:
+            .classics
+        case .biasPlaid, .windowpane, .madras, .wavyChecker, .pumpkinPlaid, .cozyFlannel, .ciderGingham, .picnicCheck,
+             .camelWindowpane, .pastelTartan:
+            .plaids
+        case .basketWeave, .tickingStripe, .herringbone, .tweed, .corduroy, .cableKnit, .rattanCane, .quilted,
+             .boucle, .linen:
+            .cosy
+        default:
+            .retro
+        }
+    }
+
+    /// Shown and spoken: "bias plaid", "cozy flannel".
+    var name: String { rawValue.replacingOccurrences(of: "-", with: " ") }
 
     /// The paper's ground colour.
     var base: Color {
@@ -12,6 +52,46 @@ enum Paper: String, Codable, CaseIterable, Sendable {
         case .stripe: Color(hex: "#A77AA5")
         case .ditsy: Color(hex: "#EDB93F")
         case .newsprint: Color(hex: "#EE8A4E")
+        case .biasPlaid: Color(hex: "#EFEACB")
+        case .modWaves: Color(hex: "#4E7FA0")
+        case .bubbleRings: Color(hex: "#F3B8C8")
+        case .windowpane: Color(hex: "#2E3E5C")
+        case .madras: Color(hex: "#F4E6C6")
+        case .sunburst: Color(hex: "#F6D27A")
+        case .wavyChecker: Color(hex: "#F4C9D6")
+        case .harlequin: Color(hex: "#C77E8E")
+        case .basketWeave: Color(hex: "#B98E62")
+        case .honeycomb: Color(hex: "#F2C25A")
+        case .argyle: Color(hex: "#2E4A6B")
+        case .pumpkinPlaid: Color(hex: "#D9772E")
+        case .cozyFlannel: Color(hex: "#B5302E")
+        case .ciderGingham: Color(hex: "#8E2F3A")
+        case .picnicCheck: Color(hex: "#C8373A")
+        case .camelWindowpane: Color(hex: "#C49A6C")
+        case .pastelTartan: Color(hex: "#C9B8E0")
+        case .tickingStripe: Color(hex: "#F2E6CC")
+        case .herringbone: Color(hex: "#8C6E52")
+        case .tweed: Color(hex: "#B9A68A")
+        case .corduroy: Color(hex: "#B65E34")
+        case .cableKnit: Color(hex: "#E6D8BE")
+        case .rattanCane: Color(hex: "#D9BE8E")
+        case .quilted: Color(hex: "#D6A23A")
+        case .harvestRings: Color(hex: "#E6D8BE")
+        case .autumnWaves: Color(hex: "#B5502E")
+        case .peachSunburst: Color(hex: "#F4C2B0")
+        case .hexTiles: Color(hex: "#E8B96A")
+        case .quatrefoil: Color(hex: "#6E7B3A")
+        case .autumnHarlequin: Color(hex: "#7A2E3A")
+        case .sweaterArgyle: Color(hex: "#7A2E3A")
+        case .navyPolka: Color(hex: "#2E3E5C")
+        case .bretonStripe: Color(hex: "#F4EFE3")
+        case .redGingham: Color(hex: "#C8373A")
+        case .mustardDots: Color(hex: "#D6A23A")
+        case .seersucker: Color(hex: "#9CC1E0")
+        case .geoTriangles: Color(hex: "#C26A3A")
+        case .sunsetStripes: Color(hex: "#F2AE98")
+        case .boucle: Color(hex: "#EFE8DA")
+        case .linen: Color(hex: "#E6DCC8")
         }
     }
 
@@ -22,6 +102,13 @@ enum Paper: String, Codable, CaseIterable, Sendable {
                             "#E2B53E": .ditsy, "#D9793A": .newsprint]
         self = Paper(rawValue: stored) ?? spikeColours[stored.uppercased()] ?? .dots
     }
+}
+
+/// The paper picker's sections. Each fills whole rows of five.
+enum PaperGroup: String, CaseIterable, Hashable {
+    case classics, plaids, retro, cosy
+
+    var name: String { rawValue }
 }
 
 /// One friend's cut petal. `points` is the right half of a single petal,
@@ -118,7 +205,7 @@ extension Petal {
         Petal(
             id: 0,
             owner: owner,
-            pattern: Paper.allCases.randomElement() ?? .dots,
+            pattern: Paper.originals.randomElement() ?? .dots,
             nPetals: Int.random(in: 5...8),
             points: sampleShapes.randomElement() ?? sampleShapes[0]
         )
@@ -130,7 +217,7 @@ extension Petal {
         Petal(
             id: -(index + 1),
             owner: ["sample-0", "sample-1", "sample-2", "sample-3", "sample-6"][index],
-            pattern: Paper.allCases[index % Paper.allCases.count],
+            pattern: Paper.originals[index % Paper.originals.count],
             nPetals: [6, 5, 7, 8, 5][index],
             points: shape
         )

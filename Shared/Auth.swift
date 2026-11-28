@@ -26,6 +26,16 @@ enum Auth {
         return session
     }
 
+    #if DEBUG
+    /// Test accounts only (made by hand in Supabase → Authentication → Users), so the
+    /// simulator can be a second or third friend. Not in TestFlight or App Store builds.
+    static func signInForTesting(email: String, password: String) async throws -> Session {
+        let session = try await token(grant: "password", body: ["email": email, "password": password])
+        SessionKeychain.save(session)
+        return session
+    }
+    #endif
+
     /// The saved session, refreshed first if it expires within a minute.
     /// nil when nobody is signed in on this phone.
     static func currentSession() async throws -> Session? {

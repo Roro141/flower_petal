@@ -116,6 +116,16 @@ struct WindowsillTests {
         #expect(FabricColour.gingham.pattern == .gingham && FabricColour.cream.pattern == nil)
     }
 
+    @Test func everyNewPaperHasADrawing() {
+        let newPapers = Paper.allCases.filter { !Paper.originals.contains($0) }
+        #expect(newPapers.count == 40)
+        for paper in newPapers {
+            #expect(PaperArt.hasDrawing(for: paper), "\(paper.name) has no drawing")
+        }
+        // The originals stay first, so stand-ins and older flowers don't change.
+        #expect(Array(Paper.allCases.prefix(5)) == Paper.originals)
+    }
+
     @Test func centresKeepTheirOrderSoEveryonesUsualCentreStays() {
         #expect(FlowerCentre.allCases == [.button, .seeds, .crossStitch, .star, .kraft])
         #expect(Set(FlowerCentre.pickerOrder) == Set(FlowerCentre.allCases))
