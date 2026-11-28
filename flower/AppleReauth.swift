@@ -1,5 +1,5 @@
 import AuthenticationServices
-#if os(iOS)
+#if canImport(UIKit)
 import UIKit
 #else
 import AppKit
@@ -43,7 +43,7 @@ final class AppleReauth: NSObject, ASAuthorizationControllerDelegate,
 
     nonisolated func presentationAnchor(for controller: ASAuthorizationController) -> ASPresentationAnchor {
         MainActor.assumeIsolated {
-            #if os(iOS)
+            #if canImport(UIKit)
             UIApplication.shared.connectedScenes
                 .compactMap { ($0 as? UIWindowScene)?.keyWindow }
                 .first ?? ASPresentationAnchor()
