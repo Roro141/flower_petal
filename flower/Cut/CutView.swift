@@ -144,6 +144,8 @@ struct CutView: View {
     @State private var showsGuide = false
     /// Bumped by "?" so the animation plays again from the start.
     @State private var guidePlays = 0
+    /// Tapping the little flower in the corner shows it big, on a card.
+    @State private var showsBigPreview = false
 
     /// The flower the cut so far would make, rebuilt on every drag update.
     private var preview: Petal? {
@@ -194,9 +196,15 @@ struct CutView: View {
                     // Holds the slot open when it's empty, so nothing shifts.
                     Color.clear
                     if let preview {
-                        FlowerView(petal: preview, size: 56)
-                            .accessibilityElement(children: .ignore)
-                            .accessibilityLabel("your flower so far")
+                        Button {
+                            withAnimation(.easeOut(duration: 0.2)) { showsBigPreview = true }
+                        } label: {
+                            FlowerView(petal: preview, size: 56)
+                                .contentShape(.rect)
+                                .accessibilityHidden(true)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("your flower so far")
                     } else if showsGuide,
                               let example = CutGuide.flower(owner: owner, paper: paper, count: count, sheet: sheetSize) {
                         FlowerView(petal: example, size: 56)
@@ -249,6 +257,44 @@ struct CutView: View {
                     .padding(.top, 36)
                     .padding(.leading, 16)
             }
+        }
+        .overlay {
+            if showsBigPreview, let preview {
+                bigPreview(preview)
+                    .transition(.opacity)
+            }
+        }
+    }
+
+    /// The flower so far, big, on a cream card in the middle (like the how-to cards).
+    /// × or a tap outside puts it away.
+    private func bigPreview(_ flower: Petal) -> some View {
+        let close = { withAnimation(.easeOut(duration: 0.2)) { showsBigPreview = false } }
+        return ZStack {
+            Color.ink.opacity(0.45)
+                .ignoresSafeArea()
+                .onTapGesture(perform: close)
+                .accessibilityHidden(true)
+            VStack(spacing: 18) {
+                FlowerView(petal: flower, size: 230)
+                    .padding(.top, 40)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel("your flower so far")
+                Text("your flower so far")
+                    .font(Fonts.controlLabel())
+                    .foregroundStyle(Color.grey)
+                    .padding(.bottom, 24)
+                    .accessibilityHidden(true)
+            }
+            .frame(width: 310)
+            .background {
+                Rectangle().fill(Color.ink.opacity(0.35)).offset(x: 4, y: 6)
+                Rectangle().fill(Color.cream)
+            }
+            .overlay { PaperGrain().allowsHitTesting(false) }
+            .overlay(alignment: .topTrailing) { CloseCross(action: close) }
+            .accessibilityElement(children: .contain)
+            .accessibilityAddTraits(.isModal)
         }
     }
 

@@ -233,7 +233,8 @@ private struct PageDots: View {
 }
 
 /// An ink × drawn as two short strokes, in a 44 pt corner.
-private struct CloseCross: View {
+/// The × in a card's corner (the how-to cards, the big preview).
+struct CloseCross: View {
     var action: () -> Void
 
     var body: some View {
