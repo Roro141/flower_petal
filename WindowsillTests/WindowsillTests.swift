@@ -187,10 +187,21 @@ struct WindowsillTests {
         let members = (0..<4).map { Member(id: "m\($0)", name: "m\($0)", joinedAt: start.addingTimeInterval(Double($0))) }
         var sill = Sill(groupID: "g", inviteCode: "", myID: "m0", members: members,
                         petals: Sill.petals(for: members, latest: []))
+        // Falling petals are off in the app for now; these tests check how they'd fall.
+        sill.petalsFall = true
         sill.gusts = seeds.enumerated().map { index, seed in
             Gust(id: index + 1, seed: seed, createdAt: firstGustAt.addingTimeInterval(Double(index) * 60))
         }
         return sill
+    }
+
+    @Test func petalsStayOnWhileFallingIsOff() {
+        var sill = gustySill(seeds: [12, 34, 56])
+        sill.petalsFall = Sill.petalsFallInGusts
+        #expect(sill.windLosses.isEmpty)
+        for petal in sill.petals {
+            #expect(sill.missingPetals(for: petal).isEmpty)
+        }
     }
 
     @Test func aGustAimsAtOneOrTwoDifferentFlowers() {

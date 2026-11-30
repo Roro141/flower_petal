@@ -67,6 +67,16 @@ struct Sill: Codable, Equatable, Sendable {
     /// Recent gusts, oldest first. Petals they blew off stay off (and on the sill)
     /// until the flower's owner plants a new one.
     var gusts: [Gust] = []
+    /// Whether gusts blow petals off (onto the sill). Off for now: gusts still lean the
+    /// flowers and billow the curtains. Not saved; set from `petalsFallInGusts`.
+    var petalsFall = Sill.petalsFallInGusts
+
+    /// Petals blowing off in gusts, on or off for the whole app.
+    static let petalsFallInGusts = false
+
+    private enum CodingKeys: String, CodingKey {
+        case groupID, inviteCode, myID, members, petals, gusts
+    }
 
     /// The newest gust: the one that plays when it's new to this phone.
     var gust: Gust? { gusts.last }
@@ -128,6 +138,7 @@ struct Sill: Codable, Equatable, Sendable {
     /// first, and the gust that took it. Gusts add up: each takes a petal the flower
     /// still has. These are also the petals lying on the sill.
     var windLosses: [String: [(petal: Int, gust: Gust)]] {
+        guard petalsFall else { return [:] }
         var losses: [String: [(petal: Int, gust: Gust)]] = [:]
         for gust in gusts {
             for aim in aims(of: gust) {
